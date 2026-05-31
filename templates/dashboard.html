@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}Command Center{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <!-- Navigation Bar -->
+    <nav class="dash-nav">
+        <div class="dash-nav-brand">
+            <span class="nav-icon">🛡️</span>
+            <h2>NeuroVault</h2>
+        </div>
+        <div class="dash-nav-user">
+            <div class="user-badge">
+                <div class="user-avatar">{{ user.username[0] | upper }}</div>
+                <span>{{ user.username }}</span>
+            </div>
+            <a href="{{ url_for('logout') }}" class="btn btn-danger btn-sm">
+                ⏻ Disconnect
+            </a>
+        </div>
+    </nav>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="flash-messages" style="margin-bottom: 1.5rem;">
+        {% for category, message in messages %}
+        <div class="flash-msg {{ category }}">
+            {% if category == 'success' %}⚡
+            {% elif category == 'error' %}⛔
+            {% elif category == 'warning' %}⚠️
+            {% else %}ℹ️{% endif %}
+            {{ message }}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% endwith %}
+
+    <!-- Welcome Section -->
+    <div class="welcome-section">
+        <h1>Welcome back, <span>{{ user.username }}</span></h1>
+        <p>> neural_link.status: ACTIVE | session.encrypted: TRUE</p>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="stats-grid">
+        <div class="stat-card cyan">
+            <span class="stat-icon">🔐</span>
+            <div class="stat-label">Security Score</div>
+            <div class="stat-value">{{ security_score }}%</div>
+        </div>
+        <div class="stat-card green">
+            <span class="stat-icon">📊</span>
+            <div class="stat-label">Total Logins</div>
+            <div class="stat-value">{{ user.login_count or 0 }}</div>
+        </div>
+        <div class="stat-card purple">
+            <span class="stat-icon">🕐</span>
+            <div class="stat-label">Member Since</div>
+            <div class="stat-value" style="font-size: 1.1rem;">{{ user.created_at[:10] if user.created_at else 'Today' }}</div>
+        </div>
+    </div>
+
+    <!-- Security Section -->
+    <div class="security-section">
+        <!-- Security Score Circle -->
+        <div class="security-card">
+            <h3>🎯 Vault Integrity</h3>
+            <div class="score-circle-wrapper">
+                <div class="score-circle">
+                    <svg viewBox="0 0 140 140">
+                        <defs>
+                            <linearGradient id="gradDanger" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" style="stop-color:#ff3355"/>
+                                <stop offset="100%" style="stop-color:#ff2d7b"/>
+                            </linearGradient>
+                            <linearGradient id="gradWarning" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" style="stop-color:#ffaa00"/>
+                                <stop offset="100%" style="stop-color:#ff7700"/>
+                            </linearGradient>
+                            <linearGradient id="gradSuccess" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" style="stop-color:#00ff88"/>
+                                <stop offset="100%" style="stop-color:#00f0ff"/>
+                            </linearGradient>
+                        </defs>
+                        <circle class="track" cx="70" cy="70" r="60"/>
+                        <circle
+                            class="fill {% if security_score < 40 %}low{% elif security_score < 70 %}medium{% else %}high{% endif %}"
+                            cx="70" cy="70" r="60"
+                            id="scoreCircle"
+                            style="stroke-dashoffset: {{ 377 - (377 * security_score / 100) }};"
+                        />
+                    </svg>
+                    <div class="score-text">
+                        <div class="number">{{ security_score }}</div>
+                        <div class="label">Score</div>
+                    </div>
+                </div>
+                <div class="score-status {% if security_score < 40 %}low{% elif security_score < 70 %}medium{% else %}high{% endif %}">
+                    {% if security_score >= 90 %}
+                        🛡️ MAXIMUM SECURITY
+                    {% elif security_score >= 70 %}
+                        🔒 WELL PROTECTED
+                    {% elif security_score >= 40 %}
+                        ⚡ MODERATE — ENABLE 2FA
+                    {% else %}
+                        ⚠️ VULNERABLE — ACTION REQUIRED
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 2FA Status -->
+        <div class="security-card">
+            <h3>🔐 Two-Factor Auth</h3>
+            <div class="tfa-status">
+                <div class="tfa-indicator">
+                    <div class="tfa-dot {% if user.two_factor_enabled %}active{% else %}inactive{% endif %}"></div>
+                    <div class="tfa-text">
+                        {% if user.two_factor_enabled %}
+                            <strong>ACTIVE</strong> — Your vault has dual-layer encryption
+                        {% else %}
+                            <strong>INACTIVE</strong> — Single-layer protection only
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if user.two_factor_enabled %}
+                    <div style="display: flex; flex-direction: column; gap: 0.6rem;">
+                        <div style="font-family: var(--font-mono); font-size: 0.78rem; color: rgba(0, 255, 136, 0.6); text-align: center;">
+                            ✓ TOTP authenticator linked
+                        </div>
+                        <form method="POST" action="{{ url_for('disable_2fa') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-danger btn-sm" style="width: 100%;" onclick="return confirm('Disable two-factor authentication? This will reduce your security score.')">
+                                ⚠️ Disable 2FA
+                            </button>
+                        </form>
+                    </div>
+                {% else %}
+                    <a href="{{ url_for('setup_2fa') }}" class="btn btn-primary btn-sm" style="width: 100%;">
+                        🔐 Activate 2FA Shield
+                    </a>
+                    <div style="font-family: var(--font-mono); font-size: 0.72rem; color: rgba(255, 170, 0, 0.5); text-align: center;">
+                        ⚡ +35 security points with 2FA
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Login History -->
+    <div class="history-section">
+        <h3>📋 Access Log</h3>
+        {% if history %}
+        <div class="history-list">
+            {% for entry in history %}
+            <div class="history-item {{ entry.status }}">
+                <div class="history-meta">
+                    <span class="history-time">{{ entry.login_time }}</span>
+                    <span class="history-ip">IP: {{ entry.ip_address or 'Unknown' }}</span>
+                </div>
+                <span class="history-status {{ entry.status }}">
+                    {% if entry.status == 'success' %}
+                        ✓ Authenticated
+                    {% elif entry.status == 'failed' %}
+                        ✗ Rejected
+                    {% elif entry.status == 'failed_2fa' %}
+                        ✗ 2FA Failed
+                    {% endif %}
+                </span>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon">📭</div>
+            <p>No access logs recorded yet</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Account Info -->
+    <div class="security-card" style="animation-delay: 0.6s; margin-bottom: 2rem;">
+        <h3>📧 Account Details</h3>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem;">
+            <div>
+                <div class="stat-label" style="margin-bottom: 0.3rem;">Neural ID</div>
+                <div style="font-family: var(--font-mono); font-size: 0.95rem; color: var(--cyan);">{{ user.username }}</div>
+            </div>
+            <div>
+                <div class="stat-label" style="margin-bottom: 0.3rem;">Comm Channel</div>
+                <div style="font-family: var(--font-mono); font-size: 0.95rem; color: var(--cyan);">{{ user.email }}</div>
+            </div>
+            <div>
+                <div class="stat-label" style="margin-bottom: 0.3rem;">Last Access</div>
+                <div style="font-family: var(--font-mono); font-size: 0.95rem; color: rgba(255,255,255,0.7);">{{ user.last_login or 'First session' }}</div>
+            </div>
+            <div>
+                <div class="stat-label" style="margin-bottom: 0.3rem;">Encryption</div>
+                <div style="font-family: var(--font-mono); font-size: 0.95rem; color: var(--green);">PBKDF2-SHA256</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Animate score circle on page load
+document.addEventListener('DOMContentLoaded', function() {
+    const circle = document.getElementById('scoreCircle');
+    if (circle) {
+        const finalOffset = circle.style.strokeDashoffset;
+        circle.style.strokeDashoffset = '377';
+        setTimeout(() => {
+            circle.style.strokeDashoffset = finalOffset;
+        }, 500);
+    }
+});
+</script>
+{% endblock %}

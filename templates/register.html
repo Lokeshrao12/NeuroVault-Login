@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% block title %}Create Neural ID{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+    <div class="auth-card">
+        <!-- Brand -->
+        <div class="brand">
+            <div class="brand-icon">
+                <span class="shield">🧬</span>
+            </div>
+            <h1>NeuroVault</h1>
+            <div class="subtitle cursor-blink">IDENTITY CREATION</div>
+            <div class="page-title">Register your neural signature</div>
+        </div>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-messages">
+            {% for category, message in messages %}
+            <div class="flash-msg {{ category }}">
+                {% if category == 'success' %}⚡
+                {% elif category == 'error' %}⛔
+                {% elif category == 'warning' %}⚠️
+                {% else %}ℹ️{% endif %}
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <!-- Register Form -->
+        <form method="POST" action="{{ url_for('register') }}" id="registerForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-group">
+                <label for="username">Neural ID</label>
+                <div class="input-wrapper">
+                    <span class="input-icon">🧠</span>
+                    <input
+                        type="text"
+                        id="username"
+                        name="username"
+                        class="form-input"
+                        placeholder="Choose a unique identifier"
+                        value="{{ username | default('') }}"
+                        required
+                        minlength="3"
+                        autocomplete="username"
+                        autofocus
+                    >
+                    <div class="input-glow"></div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="email">Comm Channel</label>
+                <div class="input-wrapper">
+                    <span class="input-icon">📡</span>
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        class="form-input"
+                        placeholder="your@neural.link"
+                        value="{{ email | default('') }}"
+                        required
+                        autocomplete="email"
+                    >
+                    <div class="input-glow"></div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Encryption Key</label>
+                <div class="input-wrapper">
+                    <span class="input-icon">🔐</span>
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        class="form-input"
+                        placeholder="Create a strong passkey"
+                        required
+                        minlength="8"
+                        autocomplete="new-password"
+                        style="padding-right: 3rem;"
+                        oninput="checkPasswordStrength(this.value)"
+                    >
+                    <div class="input-glow"></div>
+                    <button type="button" class="password-toggle" onclick="togglePassword('password', this)" aria-label="Toggle password visibility">
+                        👁️
+                    </button>
+                </div>
+
+                <!-- Password Strength Meter -->
+                <div class="password-strength" id="strengthMeter" style="display: none;">
+                    <div class="strength-bar-track">
+                        <div class="strength-bar-fill" id="strengthFill"></div>
+                    </div>
+                    <span class="strength-label" id="strengthLabel"></span>
+                </div>
+
+                <!-- Password Requirements -->
+                <div class="password-requirements" id="passwordReqs" style="display: none;">
+                    <div class="req-item" id="req-length">
+                        <span class="check">○</span> 8+ chars
+                    </div>
+                    <div class="req-item" id="req-upper">
+                        <span class="check">○</span> Uppercase
+                    </div>
+                    <div class="req-item" id="req-lower">
+                        <span class="check">○</span> Lowercase
+                    </div>
+                    <div class="req-item" id="req-number">
+                        <span class="check">○</span> Number
+                    </div>
+                    <div class="req-item" id="req-special">
+                        <span class="check">○</span> Special char
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="confirm_password">Confirm Key</label>
+                <div class="input-wrapper">
+                    <span class="input-icon">🔒</span>
+                    <input
+                        type="password"
+                        id="confirm_password"
+                        name="confirm_password"
+                        class="form-input"
+                        placeholder="Repeat your passkey"
+                        required
+                        autocomplete="new-password"
+                        style="padding-right: 3rem;"
+                        oninput="checkMatch()"
+                    >
+                    <div class="input-glow"></div>
+                    <button type="button" class="password-toggle" onclick="togglePassword('confirm_password', this)" aria-label="Toggle password visibility">
+                        👁️
+                    </button>
+                </div>
+                <div id="matchStatus" style="margin-top: 0.4rem; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 1px;"></div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" id="registerBtn">
+                <span class="btn-text">🧬 Create Neural ID</span>
+            </button>
+        </form>
+
+        <div class="divider"><span>or</span></div>
+
+        <div class="auth-link">
+            Already linked? <a href="{{ url_for('login') }}">← Authenticate</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function togglePassword(inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (input.type === 'password') {
+        input.type = 'text';
+        btn.textContent = '🔒';
+    } else {
+        input.type = 'password';
+        btn.textContent = '👁️';
+    }
+}
+
+function checkPasswordStrength(password) {
+    const meter = document.getElementById('strengthMeter');
+    const fill = document.getElementById('strengthFill');
+    const label = document.getElementById('strengthLabel');
+    const reqs = document.getElementById('passwordReqs');
+
+    if (password.length === 0) {
+        meter.style.display = 'none';
+        reqs.style.display = 'none';
+        return;
+    }
+
+    meter.style.display = 'block';
+    reqs.style.display = 'grid';
+
+    // Check requirements
+    const checks = {
+        length: password.length >= 8,
+        upper: /[A-Z]/.test(password),
+        lower: /[a-z]/.test(password),
+        number: /[0-9]/.test(password),
+        special: /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(password)
+    };
+
+    // Update requirement indicators
+    Object.keys(checks).forEach(key => {
+        const el = document.getElementById('req-' + key);
+        if (checks[key]) {
+            el.classList.add('met');
+            el.querySelector('.check').textContent = '◉';
+        } else {
+            el.classList.remove('met');
+            el.querySelector('.check').textContent = '○';
+        }
+    });
+
+    // Calculate strength
+    const score = Object.values(checks).filter(Boolean).length;
+
+    fill.className = 'strength-bar-fill';
+    label.className = 'strength-label';
+
+    if (score <= 1) {
+        fill.classList.add('weak');
+        label.classList.add('weak');
+        label.textContent = '⚠ WEAK — VULNERABILITY DETECTED';
+    } else if (score <= 2) {
+        fill.classList.add('fair');
+        label.classList.add('fair');
+        label.textContent = '⚡ FAIR — NEEDS IMPROVEMENT';
+    } else if (score <= 4) {
+        fill.classList.add('good');
+        label.classList.add('good');
+        label.textContent = '🔒 GOOD — ACCEPTABLE SECURITY';
+    } else {
+        fill.classList.add('strong');
+        label.classList.add('strong');
+        label.textContent = '🛡️ STRONG — MAXIMUM ENCRYPTION';
+    }
+}
+
+function checkMatch() {
+    const password = document.getElementById('password').value;
+    const confirm = document.getElementById('confirm_password').value;
+    const status = document.getElementById('matchStatus');
+
+    if (confirm.length === 0) {
+        status.textContent = '';
+        return;
+    }
+
+    if (password === confirm) {
+        status.textContent = '◉ KEYS MATCHED';
+        status.style.color = '#00ff88';
+    } else {
+        status.textContent = '○ KEYS DO NOT MATCH';
+        status.style.color = '#ff3355';
+    }
+}
+
+// Loading state on submit
+document.getElementById('registerForm').addEventListener('submit', function() {
+    const btn = document.getElementById('registerBtn');
+    btn.classList.add('loading');
+});
+</script>
+{% endblock %}

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Setup Two-Factor Auth{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+    <div class="auth-card tfa-setup-card">
+        <!-- Brand -->
+        <div class="brand">
+            <div class="brand-icon">
+                <span class="shield">🔐</span>
+            </div>
+            <h1>NeuroVault</h1>
+            <div class="subtitle cursor-blink">2FA ACTIVATION</div>
+            <div class="page-title">Fortify your neural vault</div>
+        </div>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-messages">
+            {% for category, message in messages %}
+            <div class="flash-msg {{ category }}">
+                {% if category == 'success' %}⚡
+                {% elif category == 'error' %}⛔
+                {% elif category == 'warning' %}⚠️
+                {% else %}ℹ️{% endif %}
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <!-- Setup Steps -->
+        <div class="setup-steps">
+            <div class="setup-step">
+                <div class="step-number">1</div>
+                <div class="step-text">Install an authenticator app (Google Authenticator, Authy, or Microsoft Authenticator)</div>
+            </div>
+            <div class="setup-step">
+                <div class="step-number">2</div>
+                <div class="step-text">Scan the QR code below or enter the secret key manually</div>
+            </div>
+            <div class="setup-step">
+                <div class="step-number">3</div>
+                <div class="step-text">Enter the 6-digit code from your authenticator to verify</div>
+            </div>
+        </div>
+
+        <!-- QR Code -->
+        <div class="qr-container">
+            <div class="qr-frame">
+                <img src="data:image/png;base64,{{ qr_code }}" alt="2FA QR Code" id="qrImage">
+            </div>
+        </div>
+
+        <!-- Secret Key (Manual Entry) -->
+        <div class="secret-display">
+            <div class="secret-label">Manual Entry Key</div>
+            <div class="secret-value" id="secretKey">{{ secret }}</div>
+        </div>
+
+        <div class="divider"><span>verify activation</span></div>
+
+        <!-- Verification Form -->
+        <form method="POST" action="{{ url_for('setup_2fa') }}" id="verifyForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-group">
+                <label for="token">Authenticator Code</label>
+                <div class="input-wrapper">
+                    <span class="input-icon">🔢</span>
+                    <input
+                        type="text"
+                        id="token"
+                        name="token"
+                        class="form-input"
+                        placeholder="Enter 6-digit code"
+                        required
+                        maxlength="6"
+                        pattern="[0-9]{6}"
+                        autocomplete="one-time-code"
+                        inputmode="numeric"
+                        style="text-align: center; font-family: var(--font-display); font-size: 1.3rem; letter-spacing: 8px;"
+                    >
+                    <div class="input-glow"></div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" id="activateBtn">
+                <span class="btn-text">🛡️ Activate Shield</span>
+            </button>
+        </form>
+
+        <div style="margin-top: 1.5rem; text-align: center;">
+            <a href="{{ url_for('dashboard') }}" class="btn btn-secondary btn-sm" style="display: inline-flex;">
+                ← Return to Vault
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Auto-format token input
+document.getElementById('token').addEventListener('input', function(e) {
+    this.value = this.value.replace(/[^0-9]/g, '').slice(0, 6);
+});
+
+// Loading state
+document.getElementById('verifyForm').addEventListener('submit', function() {
+    document.getElementById('activateBtn').classList.add('loading');
+});
+</script>
+{% endblock %}

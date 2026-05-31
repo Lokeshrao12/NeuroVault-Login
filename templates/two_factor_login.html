@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Two-Factor Verification{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+    <div class="auth-card">
+        <!-- Brand -->
+        <div class="brand">
+            <div class="brand-icon">
+                <span class="shield">🔑</span>
+            </div>
+            <h1>NeuroVault</h1>
+            <div class="subtitle cursor-blink">DUAL-LAYER AUTH</div>
+            <div class="page-title">Enter your authenticator code</div>
+        </div>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-messages">
+            {% for category, message in messages %}
+            <div class="flash-msg {{ category }}">
+                {% if category == 'success' %}⚡
+                {% elif category == 'error' %}⛔
+                {% elif category == 'warning' %}⚠️
+                {% else %}ℹ️{% endif %}
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <!-- Info -->
+        <div style="text-align: center; margin-bottom: 1.5rem; position: relative; z-index: 1;">
+            <div style="font-size: 3rem; margin-bottom: 0.5rem; animation: shield-pulse 3s ease-in-out infinite;">
+                🛡️
+            </div>
+            <p style="font-family: var(--font-mono); font-size: 0.82rem; color: rgba(0, 240, 255, 0.5); line-height: 1.6;">
+                A verification code has been requested.<br>
+                Open your authenticator app and enter the<br>
+                current 6-digit code below.
+            </p>
+        </div>
+
+        <!-- 2FA Verification Form -->
+        <form method="POST" action="{{ url_for('two_factor_login') }}" id="tfaForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <!-- Visual token digits -->
+            <div class="token-input-group" id="tokenDisplay" onclick="document.getElementById('token').focus()">
+                <div class="token-digit" id="d1"></div>
+                <div class="token-digit" id="d2"></div>
+                <div class="token-digit" id="d3"></div>
+                <div class="token-digit" id="d4"></div>
+                <div class="token-digit" id="d5"></div>
+                <div class="token-digit" id="d6"></div>
+            </div>
+
+            <!-- Hidden actual input -->
+            <input
+                type="text"
+                id="token"
+                name="token"
+                class="form-input"
+                style="position: absolute; opacity: 0; pointer-events: none; height: 0;"
+                maxlength="6"
+                pattern="[0-9]{6}"
+                required
+                autocomplete="one-time-code"
+                inputmode="numeric"
+                autofocus
+            >
+
+            <button type="submit" class="btn btn-primary" id="verifyBtn">
+                <span class="btn-text">⚡ Verify & Connect</span>
+            </button>
+        </form>
+
+        <div class="divider"><span>having trouble?</span></div>
+
+        <div class="auth-link">
+            <a href="{{ url_for('login') }}">← Back to Login</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const tokenInput = document.getElementById('token');
+const digits = [
+    document.getElementById('d1'),
+    document.getElementById('d2'),
+    document.getElementById('d3'),
+    document.getElementById('d4'),
+    document.getElementById('d5'),
+    document.getElementById('d6')
+];
+
+// Focus hidden input on page load
+tokenInput.focus();
+
+// Make the token display clickable
+document.getElementById('tokenDisplay').addEventListener('click', function() {
+    tokenInput.style.position = 'fixed';
+    tokenInput.style.opacity = '0';
+    tokenInput.style.pointerEvents = 'auto';
+    tokenInput.style.height = '1px';
+    tokenInput.style.width = '1px';
+    tokenInput.focus();
+});
+
+// Update visual digits as user types
+tokenInput.addEventListener('input', function() {
+    const value = this.value.replace(/[^0-9]/g, '').slice(0, 6);
+    this.value = value;
+
+    digits.forEach((digit, i) => {
+        if (i < value.length) {
+            digit.textContent = value[i];
+            digit.style.borderColor = 'var(--cyan)';
+            digit.style.boxShadow = '0 0 0 3px rgba(0, 240, 255, 0.1), 0 0 20px rgba(0, 240, 255, 0.08)';
+            digit.style.background = 'rgba(0, 240, 255, 0.04)';
+        } else {
+            digit.textContent = '';
+            digit.style.borderColor = 'rgba(0, 240, 255, 0.15)';
+            digit.style.boxShadow = 'none';
+            digit.style.background = 'rgba(0, 0, 0, 0.3)';
+        }
+    });
+
+    // Highlight current digit
+    if (value.length < 6) {
+        digits[value.length].style.borderColor = 'var(--purple)';
+        digits[value.length].style.boxShadow = '0 0 0 3px rgba(123, 47, 247, 0.15)';
+    }
+
+    // Auto-submit when 6 digits entered
+    if (value.length === 6) {
+        setTimeout(() => {
+            document.getElementById('verifyBtn').classList.add('loading');
+            document.getElementById('tfaForm').submit();
+        }, 300);
+    }
+});
+
+// Ensure hidden input stays focused
+tokenInput.addEventListener('blur', function() {
+    setTimeout(() => this.focus(), 100);
+});
+
+// Loading state
+document.getElementById('tfaForm').addEventListener('submit', function() {
+    document.getElementById('verifyBtn').classList.add('loading');
+});
+</script>
+{% endblock %}
